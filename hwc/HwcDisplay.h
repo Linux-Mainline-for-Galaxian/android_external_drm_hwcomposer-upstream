@@ -477,6 +477,9 @@ class HwcDisplay : public ICompositorDisplay {
   PresentedCompositionCache last_presented_composition_;
 
   std::vector<uint8_t> edid_override;
+
+  void UpdateUdfpsUiStatus(int status);
+  int udfps_ui_status_ = 0;
 };
 
 }  // namespace android::drm_hwcomposer

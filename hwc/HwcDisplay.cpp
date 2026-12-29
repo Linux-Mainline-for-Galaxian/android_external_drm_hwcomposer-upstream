@@ -1,3 +1,5 @@
+#include <fcntl.h>
+#include <unistd.h>
 /*
  * Copyright (C) 2022 The Android Open Source Project
  *
@@ -735,6 +737,9 @@ HwcDisplay::Error HwcDisplay::SetPowerMode(PowerMode mode) {
   // update will try to set it to active again.
   if (!result.IsSuccess() && !enabled) {
     return HwcDisplay::Error::kBadParameter;
+  }
+  if (!enabled) {
+    udfps_ui_status_ = 0;
   }
   return HwcDisplay::Error::kNone;
 }
@@ -1547,6 +1552,19 @@ CommitStatus HwcDisplay::CommitStagedComposition(SharedFd &out_present_fence) {
     return CommitStatus::InternalFailure();
   }
 
+  bool has_udfps_dim = false;
+  bool has_udfps_touched = false;
+  for (const auto &[_, layer] : layers_) {
+    const uint32_t z = layer.GetZOrder();
+    if (z & 0x20000000U) {
+      has_udfps_dim = true;
+    }
+    if (z & 0x40000000U) {
+      has_udfps_touched = true;
+    }
+  }
+  const int want_udfps_status = (has_udfps_touched || has_udfps_dim) ? 2 : 0;
+
   const auto status_or_result = ExecuteAtomicCommit(*a_args);
   const auto &result = status_or_result.GetValue();
   if (!result.has_value()) {
@@ -1556,9 +1574,23 @@ CommitStatus HwcDisplay::CommitStagedComposition(SharedFd &out_present_fence) {
     return status_or_result.GetStatus();
   }
 
+  if (want_udfps_status != udfps_ui_status_) {
+    UpdateUdfpsUiStatus(want_udfps_status);
+  }
+
   out_present_fence = result->present_fence;
   ApplyCommitChanges(*a_args, result.value());
   return CommitStatus::Success();
+}
+
+void HwcDisplay::UpdateUdfpsUiStatus(int status) {
+  int fd = open("/sys/panel_feature/ui_status", O_WRONLY | O_CLOEXEC);
+  if (fd >= 0) {
+    char buf[2] = {static_cast<char>(48 + status), 10};
+    (void)write(fd, buf, sizeof(buf));
+    close(fd);
+    udfps_ui_status_ = status;
+  }
 }
 
 void HwcDisplay::ApplyCommitChanges(const AtomicCommitArgs &a_args,
