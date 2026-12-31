@@ -110,11 +110,15 @@ class CompositionPlanner {
     }
 
     auto get_colorspace = [](const auto& item) {
-      if constexpr (std::is_pointer_v<std::decay_t<decltype(item)>>) {
-        return item->GetLayerData().colorspace;
-      } else {
-        return item.layer->GetLayerData().colorspace;
-      }
+      auto cs = [&]() {
+        if constexpr (std::is_pointer_v<std::decay_t<decltype(item)>>) {
+          return item->GetLayerData().colorspace;
+        } else {
+          return item.layer->GetLayerData().colorspace;
+        }
+      }();
+      using CS = std::decay_t<decltype(cs)>;
+      return cs == CS::kDefault ? CS::kBt709 : cs;
     };
 
     const auto colorspace = get_colorspace(layers.front());

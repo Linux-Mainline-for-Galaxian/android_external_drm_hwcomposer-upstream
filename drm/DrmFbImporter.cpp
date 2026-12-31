@@ -89,7 +89,12 @@ auto DrmFbIdHandle::CreateInstance(BufferInfo *bo, GemHandle first_gem_handle,
                                      DRM_MODE_FB_MODIFIERS);
   }
   if (err != 0) {
-    ALOGE("could not create drm fb %d", err);
+    if (has_modifiers) {
+      ALOGV("could not create drm fb with modifier 0x%" PRIx64 " err=%d",
+            bo->modifiers[0], err);
+    } else {
+      ALOGE("could not create drm fb %d", err);
+    }
     local.reset();
   }
 
@@ -101,7 +106,7 @@ DrmFbIdHandle::~DrmFbIdHandle() {
   ATRACE_NAME("Close FB and dmabufs");
 
   /* Destroy framebuffer object */
-  if (drmModeRmFB(*drm_fd_, fb_id_) != 0) {
+  if (fb_id_ != 0 && drmModeRmFB(*drm_fd_, fb_id_) != 0) {
     ALOGE("Failed to rm fb");
   }
 

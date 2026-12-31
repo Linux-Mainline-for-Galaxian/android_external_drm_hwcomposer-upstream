@@ -125,7 +125,7 @@ class HwcLayer {
   CompositionType validated_type_ = CompositionType::kInvalid;
 
   uint32_t z_order_ = 0;
-  LayerData layer_data_;
+  LayerData layer_data_{};
 
   /* The following buffer data can have 2 sources:
    * 1 - Mapper@4 metadata API
